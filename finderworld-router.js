@@ -1,0 +1,138 @@
+/**
+ * Finder World 서브폴더 라우터 (Cloudflare Worker) — 2026-12-20 개통판
+ *
+ * 목적
+ *   https://finderworld.org/{travel|dental|politician|bizmatch|interior}/... 요청을
+ *   각 포털의 실제 배포지(Cloudflare Pages · Vercel)로 접두어를 떼어 넘긴다.
+ *   루트(/)와 그 밖의 경로는 이 Worker 가 맡지 않는다 — 루트 허브는 Pages 프로젝트
+ *   `finderworld-hub`(커스텀 도메인 finderworld.org)가 그대로 응답한다.
+ *
+ * 현재 켠 포털 (2026-12-20 17:xx KST)
+ *   - travel: ready=true. origin https://travel-finderworld.pages.dev (v2, 내부 링크·자산 /travel/ 기준,
+ *     파일은 Pages 프로젝트 루트 배치 → 여기서 /travel 접두사를 떼고 넘긴다).
+ *   - dental 은 네이버 로그인 재검수 완료 전까지 현행 dental.finderworld.org 유지 — 라우트·리다이렉트 금지(ready=false).
+ *   - politician / interior: 포털 없음(준비 중 페이지), bizmatch: Vercel 앱 base path /bizmatch 재작성 후.
+ *
+ * 호스트 처리
+ *   - travel.finderworld.org/... → https://finderworld.org/travel/... 301 (경로·쿼리 유지)
+ *   - www.finderworld.org/...    → https://finderworld.org/... 301
+ *   - finderworld.org/{key}      → finderworld.org/{key}/ 301
+ *   - finderworld.org/{key}/...  → origin 으로 프록시(접두어 제거, 3xx Location 접두어 복원)
+ *
+ * 라우트 (Zone: finderworld.org → Workers 경로, Worker: finderworld-router)
+ *   finderworld.org/travel/*      → finderworld-router
+ *   finderworld.org/travel        → finderworld-router
+ *   travel.finderworld.org/*      → finderworld-router (301 전용)
+ *   www.finderworld.org/*         → finderworld-router (301 전용)
+ *   (그 밖의 키는 포털 준비 후 위와 같은 두 패턴으로 추가)
+ *
+ * 주의
+ *   - travel.finderworld.org · www.finderworld.org 는 Pages 커스텀 도메인 위에 라우트를 얹은 것이라,
+ *     Pages 쪽 TLS 인증서 갱신(/.well-known/acme-challenge/*)이 Worker 로 오지 않도록
+ *     같은 호스트에 `{host}/.well-known/acme-challenge/*` 무-Worker 라우트를 함께 둔다.
+ */
+
+const APEX = "finderworld.org";
+
+/** @type {Record<string, {brand: string, subtitle: string, origin: string|null, ready: boolean}>} */
+const PORTALS = {
+  dental: { brand: "Dental Finder", subtitle: "치과의원·병원 포털", origin: "https://dental-finder.pages.dev", ready: false },
+  politician: { brand: "Politician Finder", subtitle: "정치인 포털", origin: null, ready: false },
+  travel: { brand: "Travel Finder", subtitle: "먹·자·놀 여행 포털", origin: "https://travel-finderworld.pages.dev", ready: true },
+  bizmatch: { brand: "BizMatch Finder", subtitle: "기업 매칭 포털", origin: "https://company-matching.finderworld.org", ready: false },
+  interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: null, ready: false },
+};
+
+function htmlResponse(title, heading, message, status) {
+  const body = `<!doctype html><html lang="ko"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<meta name="robots" content="noindex">` +
+    `<title>${title} — Finder World</title>` +
+    `<style>body{margin:0;font-family:system-ui,-apple-system,'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif;` +
+    `color:#16211f;background:#f6f8f7}.box{max-width:520px;margin:18vh auto 0;padding:0 20px}` +
+    `h1{font-size:24px;letter-spacing:-.02em;margin:0 0 8px}p{color:#66736f;margin:0 0 18px}` +
+    `a{display:inline-block;padding:10px 16px;border-radius:8px;background:#0e6b5f;color:#fff;text-decoration:none;font-weight:700}</style>` +
+    `</head><body><div class="box"><h1>${heading}</h1><p>${message}</p>` +
+    `<a href="https://${APEX}/">Finder World 첫 화면으로</a></div></body></html>`;
+  return new Response(body, {
+    status: status || 200,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+    const host = url.hostname.toLowerCase();
+
+    // 옛 Travel Finder 서브도메인 → https://finderworld.org/travel/... 301
+    if (host === "travel." + APEX) {
+      const p = url.pathname;
+      const to = (p === "/travel" || p.startsWith("/travel/"))
+        ? p
+        : "/travel" + (p === "/" ? "/" : p);
+      return Response.redirect(`https://${APEX}${to}${url.search}`, 301);
+    }
+
+    // www 는 apex 로 301
+    if (host === "www." + APEX) {
+      return Response.redirect(`https://${APEX}${url.pathname}${url.search}`, 301);
+    }
+    if (host !== APEX) {
+      return new Response("Not Found", { status: 404 });
+    }
+
+    const m = url.pathname.match(/^\/(dental|travel|politician|bizmatch|interior)(\/.*)?$/);
+    if (!m) {
+      return new Response("Not Found", { status: 404 });
+    }
+    const key = m[1];
+    const rest = m[2] || "";
+    const portal = PORTALS[key];
+
+    // /travel → /travel/ 301
+    if (!rest) {
+      return Response.redirect(`https://${APEX}/${key}/${url.search}`, 301);
+    }
+
+    if (!portal.ready || !portal.origin) {
+      return htmlResponse(
+        portal.brand,
+        `${portal.brand} — 준비 중`,
+        `${portal.subtitle} · <b>finderworld.org/${key}</b> 주소는 곧 열립니다.`,
+        200
+      );
+    }
+
+    // 접두어를 떼고 포털 배포지로 넘긴다.
+    const target = new URL(portal.origin);
+    target.pathname = rest;
+    target.search = url.search;
+
+    const headers = new Headers(request.headers);
+    headers.delete("host");
+    headers.set("x-forwarded-host", host);
+    headers.set("x-forwarded-prefix", "/" + key);
+
+    let upstream;
+    try {
+      upstream = await fetch(new Request(target.toString(), {
+        method: request.method,
+        headers,
+        body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+        redirect: "manual",
+      }));
+    } catch (e) {
+      return htmlResponse(portal.brand, "일시적인 연결 오류", "잠시 후 다시 시도해 주세요.", 502);
+    }
+
+    // 3xx Location 이 사이트 안 절대경로면 /{key} 접두어를 붙여 돌려준다.
+    const loc = upstream.headers.get("location");
+    if (upstream.status >= 300 && upstream.status < 400 && loc && loc.startsWith("/") && !loc.startsWith("/" + key + "/")) {
+      const out = new Headers(upstream.headers);
+      out.set("location", "/" + key + loc);
+      return new Response(upstream.body, { status: upstream.status, headers: out });
+    }
+    return upstream;
+  },
+};

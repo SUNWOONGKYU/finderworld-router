@@ -1,0 +1,12 @@
+# Finder World 서브폴더 라우터 (Cloudflare Worker) — finderworld.org
+# 배포: 대시보드 Workers & Pages → finderworld-router → 코드 편집, 또는 `wrangler deploy`.
+name = "finderworld-router"
+main = "finderworld-router.js"
+compatibility_date = "2026-12-20"
+
+routes = [
+  { pattern = "finderworld.org/travel/*", zone_name = "finderworld.org" },
+  { pattern = "finderworld.org/travel", zone_name = "finderworld.org" },
+  { pattern = "travel.finderworld.org/*", zone_name = "finderworld.org" },
+  { pattern = "www.finderworld.org/*", zone_name = "finderworld.org" },
+]
