@@ -7,11 +7,15 @@
  *   루트(/)와 그 밖의 경로는 이 Worker 가 맡지 않는다 — 루트 허브는 Pages 프로젝트
  *   `finderworld-hub`(커스텀 도메인 finderworld.org)가 그대로 응답한다.
  *
- * 현재 켠 포털 (2026-12-20 17:xx KST)
+ * 현재 켠 포털 (2026-12-20 19:4x KST)
  *   - travel: ready=true. origin https://travel-finderworld.pages.dev (v2, 내부 링크·자산 /travel/ 기준,
  *     파일은 Pages 프로젝트 루트 배치 → 여기서 /travel 접두사를 떼고 넘긴다).
+ *   - bizmatch: ready=true. origin https://company-matching.finderworld.org (Vercel `company-matching`,
+ *     내부 링크·fetch 가 상대경로 → 여기서 /bizmatch 접두사를 떼고 넘긴다).
+ *     단, company-matching.finderworld.org 는 이 Worker 의 origin 자체라서 301 라우트를 얹으면
+ *     프록시 서브요청이 다시 Worker 로 들어와 루프가 난다 → 구 주소 301 없음(origin 현행 유지).
  *   - dental 은 네이버 로그인 재검수 완료 전까지 현행 dental.finderworld.org 유지 — 라우트·리다이렉트 금지(ready=false).
- *   - politician / interior: 포털 없음(준비 중 페이지), bizmatch: Vercel 앱 base path /bizmatch 재작성 후.
+ *   - politician / interior: 포털 없음(준비 중 페이지).
  *
  * 호스트 처리
  *   - travel.finderworld.org/... → https://finderworld.org/travel/... 301 (경로·쿼리 유지)
@@ -22,9 +26,14 @@
  * 라우트 (Zone: finderworld.org → Workers 경로, Worker: finderworld-router)
  *   finderworld.org/travel/*      → finderworld-router
  *   finderworld.org/travel        → finderworld-router
+ *   finderworld.org/travel*       → finderworld-router
+ *   finderworld.org/bizmatch/*    → finderworld-router
+ *   finderworld.org/bizmatch      → finderworld-router
+ *   finderworld.org/bizmatch*     → finderworld-router
  *   travel.finderworld.org/*      → finderworld-router (301 전용)
  *   www.finderworld.org/*         → finderworld-router (301 전용)
- *   (그 밖의 키는 포털 준비 후 위와 같은 두 패턴으로 추가)
+ *   (company-matching.finderworld.org/* 는 origin 이라 라우트 없음)
+ *   (그 밖의 키는 포털 준비 후 위와 같은 패턴으로 추가)
  *
  * 주의
  *   - travel.finderworld.org · www.finderworld.org 는 Pages 커스텀 도메인 위에 라우트를 얹은 것이라,
@@ -39,7 +48,7 @@ const PORTALS = {
   dental: { brand: "Dental Finder", subtitle: "치과의원·병원 포털", origin: "https://dental-finder.pages.dev", ready: false },
   politician: { brand: "Politician Finder", subtitle: "정치인 포털", origin: null, ready: false },
   travel: { brand: "Travel Finder", subtitle: "먹·자·놀 여행 포털", origin: "https://travel-finderworld.pages.dev", ready: true },
-  bizmatch: { brand: "BizMatch Finder", subtitle: "기업 매칭 포털", origin: "https://company-matching.finderworld.org", ready: false },
+  bizmatch: { brand: "BizMatch Finder", subtitle: "기업 매칭 포털", origin: "https://company-matching.finderworld.org", ready: true },
   interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: null, ready: false },
 };
 
