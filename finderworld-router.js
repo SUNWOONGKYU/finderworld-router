@@ -22,7 +22,8 @@
  *     프록시 서브요청이 다시 Worker 로 들어와 루프가 난다 → 구 주소 301 없음(origin 현행 유지).
  *   - interior: ready=true. origin https://interior-finderworld.pages.dev (내부 링크·자산·Functions 경로가 모두 /interior/ 접두사 기준 →
  *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix). 파일은 Pages 프로젝트 루트의 interior/ 아래에 있다).
- *   - politician: 포털 없음(준비 중 페이지).
+ *   - politician: ready=true. origin https://politician-finderworld.pages.dev (내부 링크·자산·Functions 경로가 모두 상대경로 →
+ *     여기서 /politician 접두사를 떼고 넘긴다. 파일은 Pages 프로젝트 루트에 있다).
  *
  * 호스트 처리
  *   - dental.finderworld.org/... → https://finderworld.org/dental/... 301 (경로·쿼리 유지, /api/auth/* 는 예외 프록시)
@@ -42,6 +43,9 @@
  *   finderworld.org/bizmatch/*    → finderworld-router
  *   finderworld.org/bizmatch      → finderworld-router
  *   finderworld.org/bizmatch*     → finderworld-router
+ *   finderworld.org/politician/*  → finderworld-router
+ *   finderworld.org/politician    → finderworld-router
+ *   finderworld.org/politician*   → finderworld-router
  *   travel.finderworld.org/*      → finderworld-router (301 전용)
  *   www.finderworld.org/*         → finderworld-router (301 전용)
  *   (company-matching.finderworld.org/* 는 origin 이라 라우트 없음)
@@ -58,7 +62,7 @@ const APEX = "finderworld.org";
 /** @type {Record<string, {brand: string, subtitle: string, origin: string|null, ready: boolean, keepPrefix?: boolean}>} */
 const PORTALS = {
   dental: { brand: "Dental Finder", subtitle: "치과의원·병원 포털", origin: "https://dental-finder.pages.dev", ready: true },
-  politician: { brand: "Politician Finder", subtitle: "정치인 포털", origin: null, ready: false },
+  politician: { brand: "Politician Finder", subtitle: "정치인 포털", origin: "https://politician-finderworld.pages.dev", ready: true },
   travel: { brand: "Travel Finder", subtitle: "먹·자·놀 여행 포털", origin: "https://travel-finderworld.pages.dev", ready: true },
   bizmatch: { brand: "BizMatch Finder", subtitle: "기업 매칭 포털", origin: "https://company-matching.finderworld.org", ready: true },
   interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: "https://interior-finderworld.pages.dev", ready: true, keepPrefix: true },
