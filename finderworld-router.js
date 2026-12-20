@@ -55,7 +55,7 @@
 
 const APEX = "finderworld.org";
 
-/** @type {Record<string, {brand: string, subtitle: string, origin: string|null, ready: boolean}>} */
+/** @type {Record<string, {brand: string, subtitle: string, origin: string|null, ready: boolean, keepPrefix?: boolean}>} */
 const PORTALS = {
   dental: { brand: "Dental Finder", subtitle: "치과의원·병원 포털", origin: "https://dental-finder.pages.dev", ready: true },
   politician: { brand: "Politician Finder", subtitle: "정치인 포털", origin: null, ready: false },
