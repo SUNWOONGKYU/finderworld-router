@@ -7,23 +7,33 @@
  *   루트(/)와 그 밖의 경로는 이 Worker 가 맡지 않는다 — 루트 허브는 Pages 프로젝트
  *   `finderworld-hub`(커스텀 도메인 finderworld.org)가 그대로 응답한다.
  *
- * 현재 켠 포털 (2026-12-20 19:4x KST)
+ * 현재 켠 포털 (2026-12-20 23:xx KST)
+ *   - dental: ready=true. origin https://dental-finder.pages.dev (내부 링크·자산 /dental/ 기준으로 빌드·후처리,
+ *     파일은 Pages 프로젝트 루트 배치 → 여기서 /dental 접두사를 떼고 넘긴다).
+ *     옛 주소 dental.finderworld.org 는 https://finderworld.org/dental/... 로 301.
+ *     단, 소셜 로그인(OAuth) 시작·콜백 /api/auth/* 는 네이버·카카오에 등록된 주소
+ *     https://dental.finderworld.org/api/auth/... 그대로 Pages 로 넘긴다(redirect_uri·state 쿠키 경로 유지).
+ *     finderworld.org/dental/api/auth/* 로 들어오면 https://dental.finderworld.org/api/auth/* 로 302.
  *   - travel: ready=true. origin https://travel-finderworld.pages.dev (v2, 내부 링크·자산 /travel/ 기준,
  *     파일은 Pages 프로젝트 루트 배치 → 여기서 /travel 접두사를 떼고 넘긴다).
  *   - bizmatch: ready=true. origin https://company-matching.finderworld.org (Vercel `company-matching`,
  *     내부 링크·fetch 가 상대경로 → 여기서 /bizmatch 접두사를 떼고 넘긴다).
  *     단, company-matching.finderworld.org 는 이 Worker 의 origin 자체라서 301 라우트를 얹으면
  *     프록시 서브요청이 다시 Worker 로 들어와 루프가 난다 → 구 주소 301 없음(origin 현행 유지).
- *   - dental 은 네이버 로그인 재검수 완료 전까지 현행 dental.finderworld.org 유지 — 라우트·리다이렉트 금지(ready=false).
  *   - politician / interior: 포털 없음(준비 중 페이지).
  *
  * 호스트 처리
+ *   - dental.finderworld.org/... → https://finderworld.org/dental/... 301 (경로·쿼리 유지, /api/auth/* 는 예외 프록시)
  *   - travel.finderworld.org/... → https://finderworld.org/travel/... 301 (경로·쿼리 유지)
  *   - www.finderworld.org/...    → https://finderworld.org/... 301
  *   - finderworld.org/{key}      → finderworld.org/{key}/ 301
  *   - finderworld.org/{key}/...  → origin 으로 프록시(접두어 제거, 3xx Location 접두어 복원)
  *
  * 라우트 (Zone: finderworld.org → Workers 경로, Worker: finderworld-router)
+ *   finderworld.org/dental/*      → finderworld-router
+ *   finderworld.org/dental        → finderworld-router
+ *   finderworld.org/dental*       → finderworld-router
+ *   dental.finderworld.org/*      → finderworld-router (301 전용, /api/auth/* 는 origin 프록시)
  *   finderworld.org/travel/*      → finderworld-router
  *   finderworld.org/travel        → finderworld-router
  *   finderworld.org/travel*       → finderworld-router
@@ -36,7 +46,7 @@
  *   (그 밖의 키는 포털 준비 후 위와 같은 패턴으로 추가)
  *
  * 주의
- *   - travel.finderworld.org · www.finderworld.org 는 Pages 커스텀 도메인 위에 라우트를 얹은 것이라,
+ *   - travel.finderworld.org · dental.finderworld.org · www.finderworld.org 는 Pages 커스텀 도메인 위에 라우트를 얹은 것이라,
  *     Pages 쪽 TLS 인증서 갱신(/.well-known/acme-challenge/*)이 Worker 로 오지 않도록
  *     같은 호스트에 `{host}/.well-known/acme-challenge/*` 무-Worker 라우트를 함께 둔다.
  */
@@ -45,12 +55,34 @@ const APEX = "finderworld.org";
 
 /** @type {Record<string, {brand: string, subtitle: string, origin: string|null, ready: boolean}>} */
 const PORTALS = {
-  dental: { brand: "Dental Finder", subtitle: "치과의원·병원 포털", origin: "https://dental-finder.pages.dev", ready: false },
+  dental: { brand: "Dental Finder", subtitle: "치과의원·병원 포털", origin: "https://dental-finder.pages.dev", ready: true },
   politician: { brand: "Politician Finder", subtitle: "정치인 포털", origin: null, ready: false },
   travel: { brand: "Travel Finder", subtitle: "먹·자·놀 여행 포털", origin: "https://travel-finderworld.pages.dev", ready: true },
   bizmatch: { brand: "BizMatch Finder", subtitle: "기업 매칭 포털", origin: "https://company-matching.finderworld.org", ready: true },
   interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: null, ready: false },
 };
+
+/* 소셜 로그인 시작·콜백(/api/auth/*) — 등록 주소 호스트 그대로 origin 으로 넘긴다.
+   origin 함수는 x-forwarded-host 를 origin 으로 보므로 redirect_uri·state 쿠키 Path 가 그대로 맞는다. */
+async function proxyWithHost(request, url, origin, host) {
+  const target = new URL(origin);
+  target.pathname = url.pathname;
+  target.search = url.search;
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  headers.set("x-forwarded-host", host);
+  headers.set("x-forwarded-proto", "https");
+  try {
+    return await fetch(new Request(target.toString(), {
+      method: request.method,
+      headers,
+      body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+      redirect: "manual",
+    }));
+  } catch (e) {
+    return htmlResponse(PORTALS.dental.brand, "일시적인 연결 오류", "잠시 후 다시 시도해 주세요.", 502);
+  }
+}
 
 function htmlResponse(title, heading, message, status) {
   const body = `<!doctype html><html lang="ko"><head><meta charset="utf-8">` +
@@ -73,6 +105,19 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
+
+    // 2026-12-20: Dental Finder 서브폴더 통일 — 옛 서브도메인 dental.finderworld.org
+    if (host === "dental." + APEX) {
+      // 소셜 로그인 시작·콜백(/api/auth/*)은 등록 주소 그대로 origin 으로 넘긴다(redirect_uri·state 쿠키 경로 유지)
+      if (url.pathname.startsWith("/api/auth/")) {
+        return proxyWithHost(request, url, PORTALS.dental.origin, host);
+      }
+      const p = url.pathname;
+      const to = (p === "/dental" || p.startsWith("/dental/"))
+        ? p
+        : "/dental" + (p === "/" ? "/" : p);
+      return Response.redirect(`https://${APEX}${to}${url.search}`, 301);
+    }
 
     // 옛 Travel Finder 서브도메인 → https://finderworld.org/travel/... 301
     if (host === "travel." + APEX) {
@@ -118,6 +163,11 @@ export default {
         `${portal.subtitle} · <b>finderworld.org/${key}</b> 주소는 곧 열립니다.`,
         200
       );
+    }
+
+    // 2026-12-20 dental: 로그인(OAuth) 시작·콜백은 네이버·카카오에 등록된 주소(dental.finderworld.org)에서 처리한다
+    if (key === "dental" && rest.startsWith("/api/auth/")) {
+      return Response.redirect(`https://dental.${APEX}${rest}${url.search}`, 302);
     }
 
     // 접두어를 떼고 포털 배포지로 넘긴다.
