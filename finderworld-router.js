@@ -82,6 +82,13 @@ export default {
       return new Response("Not Found", { status: 404 });
     }
 
+    // http → https
+    if (url.protocol === "http:") {
+      const to = new URL(url.toString());
+      to.protocol = "https:";
+      return Response.redirect(to.toString(), 301);
+    }
+
     const m = url.pathname.match(/^\/(dental|travel|politician|bizmatch|interior)(\/.*)?$/);
     if (!m) {
       return new Response("Not Found", { status: 404 });
