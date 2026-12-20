@@ -20,7 +20,9 @@
  *     내부 링크·fetch 가 상대경로 → 여기서 /bizmatch 접두사를 떼고 넘긴다).
  *     단, company-matching.finderworld.org 는 이 Worker 의 origin 자체라서 301 라우트를 얹으면
  *     프록시 서브요청이 다시 Worker 로 들어와 루프가 난다 → 구 주소 301 없음(origin 현행 유지).
- *   - politician / interior: 포털 없음(준비 중 페이지).
+ *   - interior: ready=true. origin https://interior-finderworld.pages.dev (내부 링크·자산·Functions 경로가 모두 /interior/ 접두사 기준 →
+ *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix). 파일은 Pages 프로젝트 루트의 interior/ 아래에 있다).
+ *   - politician: 포털 없음(준비 중 페이지).
  *
  * 호스트 처리
  *   - dental.finderworld.org/... → https://finderworld.org/dental/... 301 (경로·쿼리 유지, /api/auth/* 는 예외 프록시)
@@ -59,7 +61,7 @@ const PORTALS = {
   politician: { brand: "Politician Finder", subtitle: "정치인 포털", origin: null, ready: false },
   travel: { brand: "Travel Finder", subtitle: "먹·자·놀 여행 포털", origin: "https://travel-finderworld.pages.dev", ready: true },
   bizmatch: { brand: "BizMatch Finder", subtitle: "기업 매칭 포털", origin: "https://company-matching.finderworld.org", ready: true },
-  interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: null, ready: false },
+  interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: "https://interior-finderworld.pages.dev", ready: true, keepPrefix: true },
 };
 
 /* 소셜 로그인 시작·콜백(/api/auth/*) — 등록 주소 호스트 그대로 origin 으로 넘긴다.
@@ -172,7 +174,7 @@ export default {
 
     // 접두어를 떼고 포털 배포지로 넘긴다.
     const target = new URL(portal.origin);
-    target.pathname = rest;
+    target.pathname = portal.keepPrefix ? "/" + key + rest : rest;
     target.search = url.search;
 
     const headers = new Headers(request.headers);

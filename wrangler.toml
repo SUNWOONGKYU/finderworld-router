@@ -15,6 +15,9 @@ routes = [
   { pattern = "finderworld.org/bizmatch/*", zone_name = "finderworld.org" },
   { pattern = "finderworld.org/bizmatch", zone_name = "finderworld.org" },
   { pattern = "finderworld.org/bizmatch*", zone_name = "finderworld.org" },
+  { pattern = "finderworld.org/interior/*", zone_name = "finderworld.org" },
+  { pattern = "finderworld.org/interior", zone_name = "finderworld.org" },
+  { pattern = "finderworld.org/interior*", zone_name = "finderworld.org" },
   { pattern = "dental.finderworld.org/.well-known/acme-challenge/*", zone_name = "finderworld.org" },  # 무-Worker 라우트(대시보드에서 None 으로 둠)
   { pattern = "travel.finderworld.org/*", zone_name = "finderworld.org" },
   { pattern = "www.finderworld.org/*", zone_name = "finderworld.org" },
