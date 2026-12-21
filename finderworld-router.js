@@ -59,7 +59,7 @@
  *   finderworld.org/politician/*  → finderworld-router
  *   finderworld.org/politician    → finderworld-router
  *   finderworld.org/politician*   → finderworld-router
- *   finderworld.org/api/auth/naver/callback → finderworld-router (네이버 로그인 공통 콜백)
+ *   finderworld.org/api/auth/naver/* → finderworld-router (네이버 로그인 공통 콜백 — 쿼리 포함 매칭을 위해 끝 별표)
  *   travel.finderworld.org/*      → finderworld-router (301 전용)
  *   www.finderworld.org/*         → finderworld-router (301 전용)
  *   (company-matching.finderworld.org/* 는 origin 이라 라우트 없음)
