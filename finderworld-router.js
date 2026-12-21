@@ -24,6 +24,8 @@
  *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix). 파일은 Pages 프로젝트 루트의 interior/ 아래에 있다).
  *   - politician: ready=true. origin https://politician-finderworld.pages.dev (내부 링크·자산·Functions 경로가 모두 상대경로 →
  *     여기서 /politician 접두사를 떼고 넘긴다. 파일은 Pages 프로젝트 루트에 있다).
+ *   - edu: ready=true. origin https://edu-finderworld.pages.dev (내부 링크·자산·Functions 경로가 모두 /edu/ 접두사 기준 →
+ *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix). 파일은 Pages 프로젝트 루트의 edu/ 아래에 있다).
  *
  * 호스트 처리
  *   - dental.finderworld.org/... → https://finderworld.org/dental/... 301 (경로·쿼리 유지, /api/auth/* 는 예외 프록시)
@@ -66,6 +68,7 @@ const PORTALS = {
   travel: { brand: "Travel Finder", subtitle: "먹·자·놀 여행 포털", origin: "https://travel-finderworld.pages.dev", ready: true },
   bizmatch: { brand: "BizMatch Finder", subtitle: "기업 매칭 포털", origin: "https://company-matching.finderworld.org", ready: true },
   interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: "https://interior-finderworld.pages.dev", ready: true, keepPrefix: true },
+  edu: { brand: "Edu Finder", subtitle: "보습·입시 학원 포털", origin: "https://edu-finderworld.pages.dev", ready: true, keepPrefix: true },
 };
 
 /* 소셜 로그인 시작·콜백(/api/auth/*) — 등록 주소 호스트 그대로 origin 으로 넘긴다.
@@ -149,7 +152,7 @@ export default {
       return Response.redirect(to.toString(), 301);
     }
 
-    const m = url.pathname.match(/^\/(dental|travel|politician|bizmatch|interior)(\/.*)?$/);
+    const m = url.pathname.match(/^\/(dental|travel|politician|bizmatch|interior|edu)(\/.*)?$/);
     if (!m) {
       return new Response("Not Found", { status: 404 });
     }
