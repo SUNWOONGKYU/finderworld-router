@@ -7,6 +7,16 @@
  *   루트(/)와 그 밖의 경로는 이 Worker 가 맡지 않는다 — 루트 허브는 Pages 프로젝트
  *   `finderworld-hub`(커스텀 도메인 finderworld.org)가 그대로 응답한다.
  *
+ * 네이버 로그인 공통 콜백 (2026-12-22)
+ *   네이버 개발자센터 Callback URL 은 앱당 5개가 한도라, 모든 포털이 공통 콜백
+ *   https://finderworld.org/api/auth/naver/callback 하나를 쓴다.
+ *   포털은 authorize 요청에 redirect_uri=https://finderworld.org/api/auth/naver/callback,
+ *   state="<portal>:<포털 state>" 를 실어 보내고, 이 Worker 가 state 의 prefix 를 떼어
+ *   code·error·나머지 쿼리와 함께 그 포털의 실제 콜백 경로로 302 한다.
+ *   (매핑: NAVER_COMMON_CALLBACK_PATHS — edu·travel·interior·bizmatch·politician·dental)
+ *   쿠키 도메인이 모두 finderworld.org 라서 302 전달 뒤에도 각 포털의 state 검증·세션 쿠키 발급이 그대로 동작한다.
+ *   현재 전환 완료: edu (/edu/api/auth/naver/callback, state="edu:<state>").
+ *
  * 현재 켠 포털 (2026-12-20 23:xx KST)
  *   - dental: ready=true. origin https://dental-finder.pages.dev (내부 링크·자산 /dental/ 기준으로 빌드·후처리,
  *     파일은 Pages 프로젝트 루트 배치 → 여기서 /dental 접두사를 떼고 넘긴다).
@@ -33,6 +43,7 @@
  *   - www.finderworld.org/...    → https://finderworld.org/... 301
  *   - finderworld.org/{key}      → finderworld.org/{key}/ 301
  *   - finderworld.org/{key}/...  → origin 으로 프록시(접두어 제거, 3xx Location 접두어 복원)
+ *   - finderworld.org/api/auth/naver/callback → 네이버 로그인 공통 콜백(state prefix 로 포털 콜백에 302)
  *
  * 라우트 (Zone: finderworld.org → Workers 경로, Worker: finderworld-router)
  *   finderworld.org/dental/*      → finderworld-router
@@ -48,6 +59,7 @@
  *   finderworld.org/politician/*  → finderworld-router
  *   finderworld.org/politician    → finderworld-router
  *   finderworld.org/politician*   → finderworld-router
+ *   finderworld.org/api/auth/naver/callback → finderworld-router (네이버 로그인 공통 콜백)
  *   travel.finderworld.org/*      → finderworld-router (301 전용)
  *   www.finderworld.org/*         → finderworld-router (301 전용)
  *   (company-matching.finderworld.org/* 는 origin 이라 라우트 없음)
@@ -70,6 +82,45 @@ const PORTALS = {
   interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: "https://interior-finderworld.pages.dev", ready: true, keepPrefix: true },
   edu: { brand: "Edu Finder", subtitle: "보습·입시 학원 포털", origin: "https://edu-finderworld.pages.dev", ready: true, keepPrefix: true },
 };
+
+/* 네이버 로그인 공통 콜백 (2026-12-22)
+   포털이 state 앞에 "<portal>:" 를 붙여 보내면 prefix 를 떼고 code·error 와 함께
+   그 포털의 실제 콜백 주소로 302 한다. 목적지는 이 화이트리스트에서만 나온다(오픈 리다이렉트 방지). */
+const NAVER_COMMON_CALLBACK_PATHS = {
+  edu: "/edu/api/auth/naver/callback",
+  travel: "/travel/api/auth/callback/naver",
+  interior: "/interior/api/members/oauth/naver",
+  bizmatch: "/bizmatch/api/members/oauth/naver",
+  politician: "/politician/auth/callback.html",
+  dental: "https://dental.finderworld.org/api/auth/naver/callback", // dental 콜백은 dental.finderworld.org 에 등록돼 있다
+};
+
+function naverCommonCallback(request, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method Not Allowed", { status: 405, headers: { allow: "GET", "cache-control": "no-store" } });
+  }
+  const rawState = url.searchParams.get("state") || "";
+  const sep = rawState.indexOf(":");
+  const prefix = sep > 0 ? rawState.slice(0, sep) : "";
+  const portalState = sep > 0 ? rawState.slice(sep + 1) : "";
+  const dest = Object.prototype.hasOwnProperty.call(NAVER_COMMON_CALLBACK_PATHS, prefix)
+    ? NAVER_COMMON_CALLBACK_PATHS[prefix] : null;
+  if (!dest || !portalState) {
+    return htmlResponse(
+      "네이버 로그인",
+      "로그인 요청을 확인할 수 없습니다",
+      "네이버 로그인을 포털 화면에서 다시 시작해 주세요.",
+      400
+    );
+  }
+  const params = new URLSearchParams(url.search);
+  params.set("state", portalState);
+  const target = (dest.startsWith("/") ? `https://${APEX}${dest}` : dest) + "?" + params.toString();
+  return new Response(null, {
+    status: 302,
+    headers: { location: target, "cache-control": "no-store" },
+  });
+}
 
 /* 소셜 로그인 시작·콜백(/api/auth/*) — 등록 주소 호스트 그대로 origin 으로 넘긴다.
    origin 함수는 x-forwarded-host 를 origin 으로 보므로 redirect_uri·state 쿠키 Path 가 그대로 맞는다. */
@@ -150,6 +201,11 @@ export default {
       const to = new URL(url.toString());
       to.protocol = "https:";
       return Response.redirect(to.toString(), 301);
+    }
+
+    // 2026-12-22: 네이버 로그인 공통 콜백 — https://finderworld.org/api/auth/naver/callback
+    if (url.pathname === "/api/auth/naver/callback" || url.pathname === "/api/auth/naver/callback/") {
+      return naverCommonCallback(request, url);
     }
 
     const m = url.pathname.match(/^\/(dental|travel|politician|bizmatch|interior|edu)(\/.*)?$/);
