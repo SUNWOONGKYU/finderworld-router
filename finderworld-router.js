@@ -13,9 +13,11 @@
  *   포털은 authorize 요청에 redirect_uri=https://finderworld.org/api/auth/naver/callback,
  *   state="<portal>:<포털 state>" 를 실어 보내고, 이 Worker 가 state 의 prefix 를 떼어
  *   code·error·나머지 쿼리와 함께 그 포털의 실제 콜백 경로로 302 한다.
- *   (매핑: NAVER_COMMON_CALLBACK_PATHS — edu·travel·interior·bizmatch·politician·dental)
+ *   (매핑: NAVER_COMMON_CALLBACK_PATHS — edu·travel·interior·bizmatch·politician·dental·talk)
  *   쿠키 도메인이 모두 finderworld.org 라서 302 전달 뒤에도 각 포털의 state 검증·세션 쿠키 발급이 그대로 동작한다.
  *   현재 전환 완료: edu (/edu/api/auth/naver/callback, state="edu:<state>").
+ *   2026-12-24: talk (한일 비즈톡 — https://waat.community/api/auth/naver/callback, state="talk:<state>").
+ *   talk 은 다른 origin(waat.community)이라 state 쿠키는 waat 쪽 /api/auth/naver 경로에 있어 302 전달 뒤에도 그대로 검증된다.
  *
  * 현재 켠 포털 (2026-12-20 23:xx KST)
  *   - dental: ready=true. origin https://dental-finder.pages.dev (내부 링크·자산 /dental/ 기준으로 빌드·후처리,
@@ -93,6 +95,7 @@ const NAVER_COMMON_CALLBACK_PATHS = {
   bizmatch: "/bizmatch/api/members/oauth/naver",
   politician: "/politician/auth/callback.html",
   dental: "https://dental.finderworld.org/api/auth/naver/callback", // dental 콜백은 dental.finderworld.org 에 등록돼 있다
+  talk: "https://waat.community/api/auth/naver/callback", // 2026-12-24 한일 비즈톡(/talk) — waat.community origin
 };
 
 function naverCommonCallback(request, url) {
