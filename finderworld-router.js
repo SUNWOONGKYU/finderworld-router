@@ -38,6 +38,8 @@
  *     여기서 /politician 접두사를 떼고 넘긴다. 파일은 Pages 프로젝트 루트에 있다).
  *   - edu: ready=true. origin https://edu-finderworld.pages.dev (내부 링크·자산·Functions 경로가 모두 /edu/ 접두사 기준 →
  *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix). 파일은 Pages 프로젝트 루트의 edu/ 아래에 있다).
+ *   - medspa: ready=true (2026-12-25). origin https://medspa-finderworld.pages.dev (파일은 Pages 프로젝트 루트의 medspa/ 아래,
+ *     단일 파일 medspa/index.html → 접두사를 떼지 않고 그대로 넘긴다(keepPrefix)). 시범 페이지 — 색인 미제출.
  *
  * 호스트 처리
  *   - dental.finderworld.org/... → https://finderworld.org/dental/... 301 (경로·쿼리 유지, /api/auth/* 는 예외 프록시)
@@ -83,6 +85,7 @@ const PORTALS = {
   bizmatch: { brand: "BizMatch Finder", subtitle: "기업 매칭 포털", origin: "https://company-matching.finderworld.org", ready: true },
   interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: "https://interior-finderworld.pages.dev", ready: true, keepPrefix: true },
   edu: { brand: "Edu Finder", subtitle: "보습·입시 학원 포털", origin: "https://edu-finderworld.pages.dev", ready: true, keepPrefix: true },
+  medspa: { brand: "Medspa Finder", subtitle: "미국 메드스파 포털 (시범)", origin: "https://medspa-finderworld.pages.dev", ready: true, keepPrefix: true },
 };
 
 /* 네이버 로그인 공통 콜백 (2026-12-22)
@@ -211,7 +214,7 @@ export default {
       return naverCommonCallback(request, url);
     }
 
-    const m = url.pathname.match(/^\/(dental|travel|politician|bizmatch|interior|edu)(\/.*)?$/);
+    const m = url.pathname.match(/^\/(dental|travel|politician|bizmatch|interior|edu|medspa)(\/.*)?$/);
     if (!m) {
       return new Response("Not Found", { status: 404 });
     }
