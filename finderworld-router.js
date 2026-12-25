@@ -43,6 +43,9 @@
  *     옛 주소 /medspa 및 /medspa/* 는 https://finderworld.org/medspa-esthetic/... 로 301 (쿼리 유지).
  *     단, 구 탭(캐시된 medspa/index.html)이 보내는 비콘 POST /medspa/api/view 만 origin 미들웨어로 프록시(204 기록).
  *     (2026-12-25 주소 변경: Medspa Finder → Medspa & Esthetic Finder, /medspa/ → /medspa-esthetic/)
+ *   - kbeauty: ready=true (2026-12-25, 9호 K-Beauty Finder). origin https://kbeauty-finderworld.pages.dev (파일은 Pages 프로젝트 루트의
+ *     kbeauty/ 아래: kbeauty/index.html · kbeauty/data/products.json → 접두사를 떼지 않고 그대로 넘긴다(keepPrefix)).
+ *     페이지가 fetch("data/products.json") 상대경로라 /kbeauty/data/products.json 이 그대로 전달돼야 한다.
  *
  * 호스트 처리
  *   - dental.finderworld.org/... → https://finderworld.org/dental/... 301 (경로·쿼리 유지, /api/auth/* 는 예외 프록시)
@@ -90,6 +93,7 @@ const PORTALS = {
   interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: "https://interior-finderworld.pages.dev", ready: true, keepPrefix: true },
   edu: { brand: "Edu Finder", subtitle: "보습·입시 학원 포털", origin: "https://edu-finderworld.pages.dev", ready: true, keepPrefix: true },
   "medspa-esthetic": { brand: "Medspa & Esthetic Finder", subtitle: "미국 메드스파·에스테틱 포털", origin: "https://medspa-finderworld.pages.dev", ready: true, keepPrefix: true },
+  kbeauty: { brand: "K-Beauty Finder", subtitle: "K-beauty 상품 포털", origin: "https://kbeauty-finderworld.pages.dev", ready: true, keepPrefix: true },
 };
 
 /* 네이버 로그인 공통 콜백 (2026-12-22)
@@ -219,7 +223,7 @@ export default {
     }
 
     // 2026-12-25: medspa-esthetic 을 medspa 보다 먼저 매칭한다(정규식 왼쪽 우선).
-    const m = url.pathname.match(/^\/(medspa-esthetic|dental|travel|politician|bizmatch|interior|edu|medspa)(\/.*)?$/);
+    const m = url.pathname.match(/^\/(medspa-esthetic|dental|travel|politician|bizmatch|interior|edu|medspa|kbeauty)(\/.*)?$/);
     if (!m) {
       return new Response("Not Found", { status: 404 });
     }
