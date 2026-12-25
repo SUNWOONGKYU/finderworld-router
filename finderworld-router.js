@@ -38,14 +38,18 @@
  *     여기서 /politician 접두사를 떼고 넘긴다. 파일은 Pages 프로젝트 루트에 있다).
  *   - edu: ready=true. origin https://edu-finderworld.pages.dev (내부 링크·자산·Functions 경로가 모두 /edu/ 접두사 기준 →
  *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix). 파일은 Pages 프로젝트 루트의 edu/ 아래에 있다).
- *   - medspa: ready=true (2026-12-25). origin https://medspa-finderworld.pages.dev (파일은 Pages 프로젝트 루트의 medspa/ 아래,
- *     단일 파일 medspa/index.html → 접두사를 떼지 않고 그대로 넘긴다(keepPrefix)). 시범 페이지 — 색인 미제출.
+ *   - medspa-esthetic: ready=true (2026-12-25). origin https://medspa-finderworld.pages.dev (파일은 Pages 프로젝트 루트의
+ *     medspa-esthetic/ 아래, 단일 파일 medspa-esthetic/index.html → 접두사를 떼지 않고 그대로 넘긴다(keepPrefix)).
+ *     옛 주소 /medspa 및 /medspa/* 는 https://finderworld.org/medspa-esthetic/... 로 301 (쿼리 유지).
+ *     단, 구 탭(캐시된 medspa/index.html)이 보내는 비콘 POST /medspa/api/view 만 origin 미들웨어로 프록시(204 기록).
+ *     (2026-12-25 주소 변경: Medspa Finder → Medspa & Esthetic Finder, /medspa/ → /medspa-esthetic/)
  *
  * 호스트 처리
  *   - dental.finderworld.org/... → https://finderworld.org/dental/... 301 (경로·쿼리 유지, /api/auth/* 는 예외 프록시)
  *   - travel.finderworld.org/... → https://finderworld.org/travel/... 301 (경로·쿼리 유지)
  *   - www.finderworld.org/...    → https://finderworld.org/... 301
  *   - finderworld.org/{key}      → finderworld.org/{key}/ 301
+ *   - finderworld.org/medspa[/...] → https://finderworld.org/medspa-esthetic/... 301 (POST /medspa/api/view 만 origin 프록시)
  *   - finderworld.org/{key}/...  → origin 으로 프록시(접두어 제거, 3xx Location 접두어 복원)
  *   - finderworld.org/api/auth/naver/callback → 네이버 로그인 공통 콜백(state prefix 로 포털 콜백에 302)
  *
@@ -85,7 +89,7 @@ const PORTALS = {
   bizmatch: { brand: "BizMatch Finder", subtitle: "기업 매칭 포털", origin: "https://company-matching.finderworld.org", ready: true },
   interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: "https://interior-finderworld.pages.dev", ready: true, keepPrefix: true },
   edu: { brand: "Edu Finder", subtitle: "보습·입시 학원 포털", origin: "https://edu-finderworld.pages.dev", ready: true, keepPrefix: true },
-  medspa: { brand: "Medspa Finder", subtitle: "미국 메드스파 포털 (시범)", origin: "https://medspa-finderworld.pages.dev", ready: true, keepPrefix: true },
+  "medspa-esthetic": { brand: "Medspa & Esthetic Finder", subtitle: "미국 메드스파·에스테틱 포털", origin: "https://medspa-finderworld.pages.dev", ready: true, keepPrefix: true },
 };
 
 /* 네이버 로그인 공통 콜백 (2026-12-22)
@@ -214,12 +218,35 @@ export default {
       return naverCommonCallback(request, url);
     }
 
-    const m = url.pathname.match(/^\/(dental|travel|politician|bizmatch|interior|edu|medspa)(\/.*)?$/);
+    // 2026-12-25: medspa-esthetic 을 medspa 보다 먼저 매칭한다(정규식 왼쪽 우선).
+    const m = url.pathname.match(/^\/(medspa-esthetic|dental|travel|politician|bizmatch|interior|edu|medspa)(\/.*)?$/);
     if (!m) {
       return new Response("Not Found", { status: 404 });
     }
     const key = m[1];
     const rest = m[2] || "";
+
+    // 옛 Medspa Finder 주소(/medspa, /medspa/*) → https://finderworld.org/medspa-esthetic/... 301 (쿼리 유지)
+    if (key === "medspa") {
+      // 구 탭(캐시된 medspa/index.html)의 업체 열람 비콘만 origin 미들웨어로 그대로 넘겨 204 로 기록한다.
+      if (request.method === "POST" && rest === "/api/view") {
+        const beacon = new URL(PORTALS["medspa-esthetic"].origin);
+        beacon.pathname = "/medspa-esthetic/api/view";
+        beacon.search = url.search;
+        const bh = new Headers(request.headers);
+        bh.delete("host");
+        bh.set("x-forwarded-host", host);
+        bh.set("x-forwarded-prefix", "/medspa-esthetic");
+        try {
+          const up = await fetch(new Request(beacon.toString(), { method: "POST", headers: bh, body: request.body, redirect: "manual" }));
+          return new Response(up.body, { status: up.status, headers: up.headers });
+        } catch (e) {
+          return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+        }
+      }
+      return Response.redirect(`https://${APEX}/medspa-esthetic${rest || "/"}${url.search}`, 301);
+    }
+
     const portal = PORTALS[key];
 
     // /travel → /travel/ 301
