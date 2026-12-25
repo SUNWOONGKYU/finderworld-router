@@ -38,6 +38,9 @@
  *     여기서 /politician 접두사를 떼고 넘긴다. 파일은 Pages 프로젝트 루트에 있다).
  *   - edu: ready=true. origin https://edu-finderworld.pages.dev (내부 링크·자산·Functions 경로가 모두 /edu/ 접두사 기준 →
  *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix). 파일은 Pages 프로젝트 루트의 edu/ 아래에 있다).
+ *   - medical-aesthetics: ready=true (2026-12-25). 10호 Medical Aesthetics Finder(미용의료 파인더 — 피부과·성형외과).
+ *     origin https://medical-aesthetics-finderworld.pages.dev (파일은 Pages 프로젝트 루트의 medical-aesthetics/ 아래,
+ *     keepPrefix — 접두사를 유지한 채 넘긴다). 시범 포털·noindex.
  *   - medspa-esthetic: ready=true (2026-12-25). origin https://medspa-finderworld.pages.dev (파일은 Pages 프로젝트 루트의
  *     medspa-esthetic/ 아래, 단일 파일 medspa-esthetic/index.html → 접두사를 떼지 않고 그대로 넘긴다(keepPrefix)).
  *     옛 주소 /medspa 및 /medspa/* 는 https://finderworld.org/medspa-esthetic/... 로 301 (쿼리 유지).
@@ -99,6 +102,7 @@ const PORTALS = {
   interior: { brand: "Interior Finder", subtitle: "인테리어·리모델링 업체 포털", origin: "https://interior-finderworld.pages.dev", ready: true, keepPrefix: true },
   edu: { brand: "Edu Finder", subtitle: "보습·입시 학원 포털", origin: "https://edu-finderworld.pages.dev", ready: true, keepPrefix: true },
   "medspa-esthetic": { brand: "Medspa & Esthetic Finder", subtitle: "미국 메드스파·에스테틱 포털", origin: "https://medspa-finderworld.pages.dev", ready: true, keepPrefix: true },
+  "medical-aesthetics": { brand: "Medical Aesthetics Finder", subtitle: "미용의료 파인더 — 피부과·성형외과", origin: "https://medical-aesthetics-finderworld.pages.dev", ready: true, keepPrefix: true },
   kbeauty: { brand: "K-Beauty Finder", subtitle: "K-beauty 상품 포털", origin: "https://kbeauty-finderworld.pages.dev", ready: true, keepPrefix: true },
 };
 
@@ -253,7 +257,7 @@ export default {
     }
 
     // 2026-12-25: medspa-esthetic 을 medspa 보다 먼저 매칭한다(정규식 왼쪽 우선).
-    const m = url.pathname.match(/^\/(medspa-esthetic|dental|travel|politician|bizmatch|interior|edu|medspa|kbeauty)(\/.*)?$/);
+    const m = url.pathname.match(/^\/(medical-aesthetics|medspa-esthetic|dental|travel|politician|bizmatch|interior|edu|medspa|kbeauty)(\/.*)?$/);
     if (!m) {
       return new Response("Not Found", { status: 404 });
     }

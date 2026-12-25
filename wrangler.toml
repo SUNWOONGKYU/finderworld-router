@@ -30,6 +30,9 @@ routes = [
   { pattern = "finderworld.org/medspa/*", zone_name = "finderworld.org" },  # 2026-12-25 옛 주소 → /medspa-esthetic/... 301
   { pattern = "finderworld.org/medspa", zone_name = "finderworld.org" },
   { pattern = "finderworld.org/medspa*", zone_name = "finderworld.org" },
+  { pattern = "finderworld.org/medical-aesthetics/*", zone_name = "finderworld.org" },  # 2026-12-25 10호 Medical Aesthetics Finder(미용의료 파인더)
+  { pattern = "finderworld.org/medical-aesthetics", zone_name = "finderworld.org" },
+  { pattern = "finderworld.org/medical-aesthetics*", zone_name = "finderworld.org" },
   { pattern = "finderworld.org/kbeauty/*", zone_name = "finderworld.org" },  # 2026-12-25 9호 K-Beauty Finder
   { pattern = "finderworld.org/kbeauty", zone_name = "finderworld.org" },
   { pattern = "finderworld.org/kbeauty*", zone_name = "finderworld.org" },
