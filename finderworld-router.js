@@ -56,6 +56,12 @@
  *   - finderworld.org/{key}/...  → origin 으로 프록시(접두어 제거, 3xx Location 접두어 복원)
  *   - finderworld.org/api/auth/naver/callback → 네이버 로그인 공통 콜백(state prefix 로 포털 콜백에 302)
  *
+ * 클라이언트 ASN 전달 (2026-12-25)
+ *   프록시 서브요청에서는 origin Pages 의 request.cf.asn 이 13335(Cloudflare, Inc.)로 덮인다.
+ *   → 원 요청의 request.cf.asn · asOrganization 을 x-fw-asn · x-fw-asorg 헤더로 넘긴다(applyClientAsnHeaders).
+ *   → 외부에서 보낸 x-fw-asn · x-fw-asorg 는 무조건 지우고 request.cf 값으로만 다시 채운다(스푸핑 방지).
+ *   → 포털 functions/_middleware.js 는 이 두 헤더가 유효하면 우선 사용하고, 없으면 request.cf 로 폴백한다.
+ *
  * 라우트 (Zone: finderworld.org → Workers 경로, Worker: finderworld-router)
  *   finderworld.org/dental/*      → finderworld-router
  *   finderworld.org/dental        → finderworld-router
@@ -136,6 +142,29 @@ function naverCommonCallback(request, url) {
   });
 }
 
+/* 2026-12-25: 이 Worker 가 origin(Pages)으로 fetch 하는 서브요청에서는 원 클라이언트의
+   request.cf.asn · request.cf.asOrganization 이 13335 / "Cloudflare, Inc." 로 덮인다.
+   원래 값이 있을 때만 x-fw-asn · x-fw-asorg 헤더로 넘겨 포털 미들웨어가 우선 읽게 한다.
+   - IP · 쿠키 · User-Agent 는 넣지 않는다. x-fw-asn 은 숫자만, x-fw-asorg 는 제어문자 제거 · 120자 이하.
+   - 외부 클라이언트가 같은 이름 헤더를 보내도 무조건 지우고, request.cf 에서 나온 값으로만 다시 채운다(스푸핑 방지). */
+function applyClientAsnHeaders(request, headers) {
+  headers.delete("x-fw-asn");
+  headers.delete("x-fw-asorg");
+  try {
+    const cf = request.cf || {};
+    const asn = cf.asn;
+    if (typeof asn === "number" && Number.isFinite(asn) && Number.isInteger(asn) && asn > 0 && asn <= 4294967295) {
+      headers.set("x-fw-asn", String(asn));
+    }
+    const org = cf.asOrganization;
+    if (typeof org === "string") {
+      const s = org.replace(/[\u0000-\u001f\u007f]/g, "").replace(/[^\x20-\x7E]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
+      if (s) headers.set("x-fw-asorg", s);
+    }
+  } catch (e) { /* 무시 */ }
+  return headers;
+}
+
 /* 소셜 로그인 시작·콜백(/api/auth/*) — 등록 주소 호스트 그대로 origin 으로 넘긴다.
    origin 함수는 x-forwarded-host 를 origin 으로 보므로 redirect_uri·state 쿠키 Path 가 그대로 맞는다. */
 async function proxyWithHost(request, url, origin, host) {
@@ -146,6 +175,7 @@ async function proxyWithHost(request, url, origin, host) {
   headers.delete("host");
   headers.set("x-forwarded-host", host);
   headers.set("x-forwarded-proto", "https");
+  applyClientAsnHeaders(request, headers);
   try {
     return await fetch(new Request(target.toString(), {
       method: request.method,
@@ -241,6 +271,7 @@ export default {
         bh.delete("host");
         bh.set("x-forwarded-host", host);
         bh.set("x-forwarded-prefix", "/medspa-esthetic");
+        applyClientAsnHeaders(request, bh);
         try {
           const up = await fetch(new Request(beacon.toString(), { method: "POST", headers: bh, body: request.body, redirect: "manual" }));
           return new Response(up.body, { status: up.status, headers: up.headers });
@@ -281,6 +312,7 @@ export default {
     headers.delete("host");
     headers.set("x-forwarded-host", host);
     headers.set("x-forwarded-prefix", "/" + key);
+    applyClientAsnHeaders(request, headers);
 
     let upstream;
     try {
