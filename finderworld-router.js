@@ -68,6 +68,16 @@
  *   → 외부에서 보낸 x-fw-asn · x-fw-asorg 는 무조건 지우고 request.cf 값으로만 다시 채운다(스푸핑 방지).
  *   → 포털 functions/_middleware.js 는 이 두 헤더가 유효하면 우선 사용하고, 없으면 request.cf 로 폴백한다.
  *
+ * ASN HMAC 서명 (2026-12-25, Meta Muse #2388 합의 규격)
+ *   Vercel(company-matching) 런타임에는 req.cf 가 없어 헤더 신뢰 갈래에 들어가지 못하므로,
+ *   Worker 비밀값 FW_ROUTER_SECRET(32바이트 이상)으로 서명한 헤더를 함께 넘긴다.
+ *   - x-fw-asn: ASN 십진수(선행 0 없음)
+ *   - x-fw-asorg: 공백 1칸 축약·앞뒤 제거·80자 이하(없으면 헤더 생략)
+ *   - x-fw-ts: Unix 초(정수)
+ *   - x-fw-sig: HMAC-SHA256 hex 소문자 64자, 대상 문자열 "v1\n" + ts + "\n" + asn + "\n" + asorg
+ *   외부에서 보낸 x-fw-ts · x-fw-sig 도 무조건 지우고 Worker 가 새로 계산해 넣는다.
+ *   비밀값이 없거나 16자 미만이면 서명 헤더를 넣지 않는다(asn·asorg 헤더는 그대로).
+ *
  * 라우트 (Zone: finderworld.org → Workers 경로, Worker: finderworld-router)
  *   finderworld.org/dental/*      → finderworld-router
  *   finderworld.org/dental        → finderworld-router
@@ -155,19 +165,48 @@ function naverCommonCallback(request, url) {
    원래 값이 있을 때만 x-fw-asn · x-fw-asorg 헤더로 넘겨 포털 미들웨어가 우선 읽게 한다.
    - IP · 쿠키 · User-Agent 는 넣지 않는다. x-fw-asn 은 숫자만, x-fw-asorg 는 제어문자 제거 · 120자 이하.
    - 외부 클라이언트가 같은 이름 헤더를 보내도 무조건 지우고, request.cf 에서 나온 값으로만 다시 채운다(스푸핑 방지). */
-function applyClientAsnHeaders(request, headers) {
+const ASN_SIG_HEX = /^[0-9a-f]{64}$/;
+
+function normalizeAsOrg(org) {
+  if (typeof org !== "string") return "";
+  return org.replace(/[\u0000-\u001f\u007f]/g, "").replace(/[^\x20-\x7E]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
+}
+
+async function hmacSha256Hex(secret, message) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const buf = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+  let hex = "";
+  for (const b of new Uint8Array(buf)) hex += b.toString(16).padStart(2, "0");
+  return hex;
+}
+
+/* 서명 대상: "v1\n" + ts + "\n" + asn + "\n" + asorg (끝 줄바꿈 없음) */
+function asnSignatureMessage(ts, asnStr, asorg) {
+  return "v1\n" + ts + "\n" + asnStr + "\n" + asorg;
+}
+
+async function applyClientAsnHeaders(request, headers, env, nowSec) {
   headers.delete("x-fw-asn");
   headers.delete("x-fw-asorg");
+  headers.delete("x-fw-ts");
+  headers.delete("x-fw-sig");
   try {
     const cf = request.cf || {};
     const asn = cf.asn;
+    let asnStr = "";
     if (typeof asn === "number" && Number.isFinite(asn) && Number.isInteger(asn) && asn > 0 && asn <= 4294967295) {
-      headers.set("x-fw-asn", String(asn));
+      asnStr = String(asn);
+      headers.set("x-fw-asn", asnStr);
     }
-    const org = cf.asOrganization;
-    if (typeof org === "string") {
-      const s = org.replace(/[\u0000-\u001f\u007f]/g, "").replace(/[^\x20-\x7E]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
-      if (s) headers.set("x-fw-asorg", s);
+    const org = normalizeAsOrg(cf.asOrganization);
+    if (org) headers.set("x-fw-asorg", org);
+    const secret = env && typeof env.FW_ROUTER_SECRET === "string" ? env.FW_ROUTER_SECRET : "";
+    if (asnStr && secret.length >= 16) {
+      const ts = String(typeof nowSec === "number" ? Math.floor(nowSec) : Math.floor(Date.now() / 1000));
+      const sig = await hmacSha256Hex(secret, asnSignatureMessage(ts, asnStr, org));
+      headers.set("x-fw-ts", ts);
+      headers.set("x-fw-sig", sig);
     }
   } catch (e) { /* 무시 */ }
   return headers;
@@ -175,7 +214,7 @@ function applyClientAsnHeaders(request, headers) {
 
 /* 소셜 로그인 시작·콜백(/api/auth/*) — 등록 주소 호스트 그대로 origin 으로 넘긴다.
    origin 함수는 x-forwarded-host 를 origin 으로 보므로 redirect_uri·state 쿠키 Path 가 그대로 맞는다. */
-async function proxyWithHost(request, url, origin, host) {
+async function proxyWithHost(request, url, origin, host, env) {
   const target = new URL(origin);
   target.pathname = url.pathname;
   target.search = url.search;
@@ -183,7 +222,7 @@ async function proxyWithHost(request, url, origin, host) {
   headers.delete("host");
   headers.set("x-forwarded-host", host);
   headers.set("x-forwarded-proto", "https");
-  applyClientAsnHeaders(request, headers);
+  await applyClientAsnHeaders(request, headers, env);
   try {
     return await fetch(new Request(target.toString(), {
       method: request.method,
@@ -214,7 +253,7 @@ function htmlResponse(title, heading, message, status) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
 
@@ -222,7 +261,7 @@ export default {
     if (host === "dental." + APEX) {
       // 소셜 로그인 시작·콜백(/api/auth/*)은 등록 주소 그대로 origin 으로 넘긴다(redirect_uri·state 쿠키 경로 유지)
       if (url.pathname.startsWith("/api/auth/")) {
-        return proxyWithHost(request, url, PORTALS.dental.origin, host);
+        return proxyWithHost(request, url, PORTALS.dental.origin, host, env);
       }
       const p = url.pathname;
       const to = (p === "/dental" || p.startsWith("/dental/"))
@@ -279,7 +318,7 @@ export default {
         bh.delete("host");
         bh.set("x-forwarded-host", host);
         bh.set("x-forwarded-prefix", "/medspa-esthetic");
-        applyClientAsnHeaders(request, bh);
+        await applyClientAsnHeaders(request, bh, env);
         try {
           const up = await fetch(new Request(beacon.toString(), { method: "POST", headers: bh, body: request.body, redirect: "manual" }));
           return new Response(up.body, { status: up.status, headers: up.headers });
@@ -320,7 +359,7 @@ export default {
     headers.delete("host");
     headers.set("x-forwarded-host", host);
     headers.set("x-forwarded-prefix", "/" + key);
-    applyClientAsnHeaders(request, headers);
+    await applyClientAsnHeaders(request, headers, env);
 
     let upstream;
     try {
