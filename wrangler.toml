@@ -36,6 +36,9 @@ routes = [
   { pattern = "finderworld.org/kbeauty/*", zone_name = "finderworld.org" },  # 2026-12-25 9호 K-Beauty Finder
   { pattern = "finderworld.org/kbeauty", zone_name = "finderworld.org" },
   { pattern = "finderworld.org/kbeauty*", zone_name = "finderworld.org" },
+  { pattern = "finderworld.org/global-study/*", zone_name = "finderworld.org" },  # 2026-12-25 11호 Global Study Finder(유학기관 포털)
+  { pattern = "finderworld.org/global-study", zone_name = "finderworld.org" },
+  { pattern = "finderworld.org/global-study*", zone_name = "finderworld.org" },
   { pattern = "finderworld.org/api/auth/naver/*", zone_name = "finderworld.org" },  # 2026-12-22 네이버 로그인 공통 콜백(Cloudflare 는 쿼리 문자열도 패턴에 포함해 비교하므로 끝 별표 필수)
   { pattern = "dental.finderworld.org/.well-known/acme-challenge/*", zone_name = "finderworld.org" },  # 무-Worker 라우트(대시보드에서 None 으로 둠)
   { pattern = "travel.finderworld.org/*", zone_name = "finderworld.org" },
