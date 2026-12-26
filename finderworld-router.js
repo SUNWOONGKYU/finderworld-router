@@ -55,6 +55,9 @@
  *   - public-institution: ready=true (2026-12-26, 8호 Public Institution Finder — 공공기관 포털). origin https://public-institution-finderworld.pages.dev
  *     (파일은 Pages 프로젝트 루트의 public-institution/ 아래: public-institution/index.html · institutions.html · institution/<slug>.html →
  *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix)). 내부 링크가 상대경로라 /public-institution/ 접두사 유지 필요.
+ *   - senior-care: ready=true (2026-12-26, 13호 Senior Care Finder — 요양원·요양병원 포털). origin https://senior-care-finderworld.pages.dev
+ *     (파일은 Pages 프로젝트 루트의 senior-care/ 아래: senior-care/index.html · about/index.html · report/index.html →
+ *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix)). 내부 링크가 상대경로라 /senior-care/ 접두사 유지 필요.
  *
  * 호스트 처리
  *   - dental.finderworld.org/... → https://finderworld.org/dental/... 301 (경로·쿼리 유지, /api/auth/* 는 예외 프록시)
@@ -122,6 +125,7 @@ const PORTALS = {
   kbeauty: { brand: "K-Beauty Finder", subtitle: "K-beauty 상품 포털", origin: "https://kbeauty-finderworld.pages.dev", ready: true, keepPrefix: true },
   "global-study": { brand: "Global Study Finder", subtitle: "유학기관 포털", origin: "https://global-study-finderworld.pages.dev", ready: true, keepPrefix: true },
   "public-institution": { brand: "Public Institution Finder", subtitle: "공공기관 포털", origin: "https://public-institution-finderworld.pages.dev", ready: true, keepPrefix: true },
+ "senior-care": { brand: "Senior Care Finder", subtitle: "요양원·요양병원 포털", origin: "https://senior-care-finderworld.pages.dev", ready: true, keepPrefix: true },
 };
 
 /* 네이버 로그인 공통 콜백 (2026-12-22)
@@ -304,7 +308,7 @@ export default {
     }
 
     // 2026-12-25: medspa-esthetic 을 medspa 보다 먼저 매칭한다(정규식 왼쪽 우선).
-    const m = url.pathname.match(/^\/(medical-aesthetics|medspa-esthetic|global-study|public-institution|dental|travel|politician|bizmatch|interior|edu|medspa|kbeauty)(\/.*)?$/);
+    const m = url.pathname.match(/^\/(medical-aesthetics|medspa-esthetic|global-study|public-institution|senior-care|dental|travel|politician|bizmatch|interior|edu|medspa|kbeauty)(\/.*)?$/);
     if (!m) {
       return new Response("Not Found", { status: 404 });
     }
