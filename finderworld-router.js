@@ -52,6 +52,9 @@
  *   - global-study: ready=true (2026-12-25, 11호 Global Study Finder — 유학기관 포털). origin https://global-study-finderworld.pages.dev
  *     (파일은 Pages 프로젝트 루트의 global-study/ 아래: global-study/index.html · global-study/i/<id>.html → 접두사를 떼지 않고
  *     그대로 넘긴다(keepPrefix)). 내부 링크가 상대경로(../ · ./i/<id>.html)라 /global-study/ 접두사 유지 필요.
+ *   - public-institution: ready=true (2026-12-26, 8호 Public Institution Finder — 공공기관 포털). origin https://public-institution-finderworld.pages.dev
+ *     (파일은 Pages 프로젝트 루트의 public-institution/ 아래: public-institution/index.html · institutions.html · institution/<slug>.html →
+ *     접두사를 떼지 않고 그대로 넘긴다(keepPrefix)). 내부 링크가 상대경로라 /public-institution/ 접두사 유지 필요.
  *
  * 호스트 처리
  *   - dental.finderworld.org/... → https://finderworld.org/dental/... 301 (경로·쿼리 유지, /api/auth/* 는 예외 프록시)
@@ -118,6 +121,7 @@ const PORTALS = {
   "medical-aesthetics": { brand: "Medical Aesthetics Finder", subtitle: "미용의료 파인더 — 피부과·성형외과", origin: "https://medical-aesthetics-finderworld.pages.dev", ready: true, keepPrefix: true },
   kbeauty: { brand: "K-Beauty Finder", subtitle: "K-beauty 상품 포털", origin: "https://kbeauty-finderworld.pages.dev", ready: true, keepPrefix: true },
   "global-study": { brand: "Global Study Finder", subtitle: "유학기관 포털", origin: "https://global-study-finderworld.pages.dev", ready: true, keepPrefix: true },
+  "public-institution": { brand: "Public Institution Finder", subtitle: "공공기관 포털", origin: "https://public-institution-finderworld.pages.dev", ready: true, keepPrefix: true },
 };
 
 /* 네이버 로그인 공통 콜백 (2026-12-22)
@@ -300,7 +304,7 @@ export default {
     }
 
     // 2026-12-25: medspa-esthetic 을 medspa 보다 먼저 매칭한다(정규식 왼쪽 우선).
-    const m = url.pathname.match(/^\/(medical-aesthetics|medspa-esthetic|global-study|dental|travel|politician|bizmatch|interior|edu|medspa|kbeauty)(\/.*)?$/);
+    const m = url.pathname.match(/^\/(medical-aesthetics|medspa-esthetic|global-study|public-institution|dental|travel|politician|bizmatch|interior|edu|medspa|kbeauty)(\/.*)?$/);
     if (!m) {
       return new Response("Not Found", { status: 404 });
     }
